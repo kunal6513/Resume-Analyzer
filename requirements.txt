@@ -1,0 +1,12 @@
+# Core Flask setup
+Flask>=3.0,<4.0
+python-dotenv>=1.0,<2.0
+
+# Phase 4: PDF text extraction (in-memory processing)
+PyMuPDF>=1.24,<3.0
+
+# Phase 6: Official OpenAI Python SDK (Responses API)
+openai>=1.66,<3.0
+
+# Production WSGI server (Render / Linux deployment)
+gunicorn>=22.0,<24.0

@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="ResumeAI helps you analyze your resume, evaluate ATS readiness, match job descriptions, and spot skill gaps.">
+    <meta name="theme-color" content="#0b1221">
+    <title>ResumeAI — Make Your Resume Stand Out with AI</title>
+
+    <!-- Custom ResumeAI favicon -->
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
+    <link rel="shortcut icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/favicon.svg') }}">
+
+    <!-- Lightweight typography with clean system font fallbacks -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Main stylesheet served via Flask static path -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Skip link for keyboard accessibility -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- ==================== 1. NAVBAR ==================== -->
+    <header class="navbar" id="navbar">
+        <div class="container navbar-inner">
+            <a href="#home" class="brand" aria-label="ResumeAI home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <path d="M6 3.5h8.25L18.5 7.75V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                        <path d="M14 3.5V8h4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M8.5 12.25h7M8.5 15.75h4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <circle cx="16.5" cy="15.75" r="1.4" fill="currentColor"/>
+                    </svg>
+                </span>
+                <span class="brand-name">Resume<span class="brand-accent">AI</span></span>
+            </a>
+
+            <!-- Desktop Navigation -->
+            <nav class="nav-links" aria-label="Primary navigation">
+                <a href="#home" class="nav-link is-active">Home</a>
+                <a href="#features" class="nav-link">Features</a>
+                <a href="#how-it-works" class="nav-link">How It Works</a>
+            </nav>
+
+            <div class="nav-actions">
+                <a href="#analyzer" class="btn btn-primary btn-sm">Get Started</a>
+                <button
+                    type="button"
+                    class="menu-toggle"
+                    id="menuToggle"
+                    aria-label="Toggle navigation menu"
+                    aria-expanded="false"
+                    aria-controls="mobileMenu"
+                >
+                    <span class="menu-line"></span>
+                    <span class="menu-line"></span>
+                    <span class="menu-line"></span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Responsive Mobile Navigation Drawer -->
+        <div class="mobile-menu" id="mobileMenu" hidden>
+            <nav class="mobile-nav" aria-label="Mobile navigation">
+                <a href="#home" class="mobile-nav-link">Home</a>
+                <a href="#features" class="mobile-nav-link">Features</a>
+                <a href="#how-it-works" class="mobile-nav-link">How It Works</a>
+                <a href="#analyzer" class="btn btn-primary btn-block">Get Started</a>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main-content">
+        <!-- ==================== 2. HERO SECTION ==================== -->
+        <section class="hero" id="home">
+            <div class="hero-bg" aria-hidden="true">
+                <div class="hero-glow hero-glow-1"></div>
+                <div class="hero-glow hero-glow-2"></div>
+                <div class="hero-grid"></div>
+            </div>
+
+            <div class="container hero-inner">
+                <!-- Hero Copy -->
+                <div class="hero-content">
+                    <div class="eyebrow">
+                        <span class="eyebrow-dot" aria-hidden="true"></span>
+                        AI-Powered Resume &amp; Job Matching Workspace
+                    </div>
+
+                    <h1 class="hero-title">
+                        Make Your Resume Stand Out with <span class="text-gradient">AI.</span>
+                    </h1>
+
+                    <p class="hero-subtitle">
+                        Prepare your resume for every opportunity. Upload your PDF resume and paste a target job description to organize structured ATS-style checks, keyword alignment, and skill-gap insights in one focused workspace.
+                    </p>
+
+                    <div class="hero-cta">
+                        <a href="#analyzer" class="btn btn-primary btn-lg">
+                            Start Analysis Workspace
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </a>
+                        <a href="#how-it-works" class="btn btn-secondary btn-lg">See How It Works</a>
+                    </div>
+
+                    <ul class="hero-meta" aria-label="Workspace highlights">
+                        <li>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            PDF format supported
+                        </li>
+                        <li>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            Up to 5 MB file validation
+                        </li>
+                        <li>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            No data sent yet (Phase 2 preview)
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Structural Dashboard Preview (Built with HTML & CSS, no fake scores) -->
+                <div class="hero-visual" aria-label="Preview of the future resume analysis dashboard layout">
+                    <div class="dashboard-card">
+                        <div class="dash-topbar">
+                            <div class="window-dots" aria-hidden="true">
+                                <span></span><span></span><span></span>
+                            </div>
+                            <div class="dash-title">ResumeAI Analysis Layout</div>
+                            <span class="dash-badge">Preview UI</span>
+                        </div>
+
+                        <div class="dash-filebar">
+                            <div class="dash-file-icon" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                                    <path d="M7 3.5h7l4.5 4.5V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                                    <path d="M13.5 3.5V8H18" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                                </svg>
+                            </div>
+                            <div class="dash-file-info">
+                                <span class="dash-file-name" id="previewFileName">No resume selected yet</span>
+                                <span class="dash-file-sub" id="previewFileMeta">Select a PDF below to stage it</span>
+                            </div>
+                            <span class="dash-status-pill" id="previewStatusPill">Waiting</span>
+                        </div>
+
+                        <!-- Structural overview row (intentionally no fabricated scores) -->
+                        <div class="dash-summary-grid">
+                            <div class="dash-metric-box">
+                                <span class="dash-label">ATS Evaluation</span>
+                                <div class="dash-placeholder-value">—</div>
+                                <div class="skeleton-bar"><span class="skeleton-shimmer"></span></div>
+                                <span class="dash-hint">Pending backend analysis</span>
+                            </div>
+                            <div class="dash-metric-box">
+                                <span class="dash-label">Job Match</span>
+                                <div class="dash-placeholder-value">—</div>
+                                <div class="skeleton-bar"><span class="skeleton-shimmer"></span></div>
+                                <span class="dash-hint">Requires job description</span>
+                            </div>
+                        </div>
+
+                        <!-- Analysis modules list -->
+                        <div class="dash-panel">
+                            <div class="dash-panel-header">
+                                <span>Planned Analysis Modules</span>
+                                <span class="dash-panel-note">Output slots</span>
+                            </div>
+
+                            <div class="dash-row">
+                                <span class="dash-row-dot dot-blue" aria-hidden="true"></span>
+                                <div class="dash-row-text">
+                                    <strong>Structure &amp; Readability</strong>
+                                    <span class="skeleton-line w-70" aria-hidden="true"></span>
+                                </div>
+                                <span class="dash-chip">Pending</span>
+                            </div>
+
+                            <div class="dash-row">
+                                <span class="dash-row-dot dot-indigo" aria-hidden="true"></span>
+                                <div class="dash-row-text">
+                                    <strong>Keyword Alignment</strong>
+                                    <span class="skeleton-line w-85" aria-hidden="true"></span>
+                                </div>
+                                <span class="dash-chip">Pending</span>
+                            </div>
+
+                            <div class="dash-row">
+                                <span class="dash-row-dot dot-violet" aria-hidden="true"></span>
+                                <div class="dash-row-text">
+                                    <strong>Skill Gap Detection</strong>
+                                    <span class="skeleton-line w-60" aria-hidden="true"></span>
+                                </div>
+                                <span class="dash-chip">Pending</span>
+                            </div>
+
+                            <div class="dash-row">
+                                <span class="dash-row-dot dot-navy" aria-hidden="true"></span>
+                                <div class="dash-row-text">
+                                    <strong>Improvement Suggestions</strong>
+                                    <span class="skeleton-line w-75" aria-hidden="true"></span>
+                                </div>
+                                <span class="dash-chip">Pending</span>
+                            </div>
+                        </div>
+
+                        <div class="dash-footer-note">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
+                                <path d="M12 8v4m0 4h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            </svg>
+                            Dashboard preview shows layout structure only. Real scores will appear once AI analysis is connected.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 3. FEATURES ==================== -->
+        <section class="section section-muted" id="features">
+            <div class="container">
+                <div class="section-header">
+                    <span class="section-kicker">Capabilities</span>
+                    <h2 class="section-title">Everything you need to sharpen your application</h2>
+                    <p class="section-subtitle">
+                        Designed as a focused workflow for students, developers, and job seekers who want clear, structured feedback instead of guesswork.
+                    </p>
+                </div>
+
+                <div class="features-grid">
+                    <!-- Feature 1 (Featured wide card on desktop) -->
+                    <article class="feature-card feature-card-featured">
+                        <div class="feature-icon icon-blue" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                                <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <div class="feature-body">
+                            <span class="feature-tag">Core Module</span>
+                            <h3>AI Resume Analysis</h3>
+                            <p>Review resume structure, clarity, section completeness, and formatting consistency in one organized breakdown built for rapid iteration.</p>
+                        </div>
+                    </article>
+
+                    <!-- Feature 2 -->
+                    <article class="feature-card">
+                        <div class="feature-icon icon-indigo" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                                <rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.8"/>
+                                <path d="M8.5 12.5l2.5 2.5 4.8-5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <div class="feature-body">
+                            <h3>ATS-Style Evaluation</h3>
+                            <p>Inspect how applicant tracking systems read headings, bullet points, contact info, and key terminology before you hit submit.</p>
+                        </div>
+                    </article>
+
+                    <!-- Feature 3 -->
+                    <article class="feature-card">
+                        <div class="feature-icon icon-violet" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                                <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/>
+                                <path d="M20 20l-4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                <path d="M8.5 11h5M11 8.5v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <div class="feature-body">
+                            <h3>Job Description Matching</h3>
+                            <p>Compare your resume directly against the target role’s responsibilities, preferred tools, and qualification requirements.</p>
+                        </div>
+                    </article>
+
+                    <!-- Feature 4 -->
+                    <article class="feature-card">
+                        <div class="feature-icon icon-navy" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                                <path d="M4 19h16M7 15v-4M12 15V7M17 15v-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <div class="feature-body">
+                            <h3>Skill Gap Detection</h3>
+                            <p>Surface technical skills, frameworks, and domain keywords requested in the job posting that are missing or underrepresented on your resume.</p>
+                        </div>
+                    </article>
+
+                    <!-- Feature 5 -->
+                    <article class="feature-card">
+                        <div class="feature-icon icon-blue" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                                <path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V17h5v-1c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                                <path d="M9.5 20.5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <div class="feature-body">
+                            <h3>Resume Improvement Suggestions</h3>
+                            <p>Receive practical, section-by-section recommendations to sharpen action verbs, quantify impact, and tailor your summary for each role.</p>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 4. HOW IT WORKS ==================== -->
+        <section class="section" id="how-it-works">
+            <div class="container">
+                <div class="section-header">
+                    <span class="section-kicker">Workflow</span>
+                    <h2 class="section-title">From PDF to clear next steps in three stages</h2>
+                    <p class="section-subtitle">
+                        A straightforward process built to keep your focus on improving your resume for the exact job you want.
+                    </p>
+                </div>
+
+                <div class="steps-grid">
+                    <article class="step-card">
+                        <div class="step-top">
+                            <span class="step-number">01</span>
+                            <div class="step-icon" aria-hidden="true">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                    <path d="M12 15V4m0 0L8 8m4-4 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M4 15v2a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <h3>Upload Resume</h3>
+                        <p>Drop your resume PDF (up to 5 MB) into the workspace and paste the job description you are targeting.</p>
+                    </article>
+
+                    <article class="step-card">
+                        <div class="step-top">
+                            <span class="step-number">02</span>
+                            <div class="step-icon" aria-hidden="true">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                    <path d="M4 12h4l2-5 4 10 2-5h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <h3>AI Analysis</h3>
+                        <p>In upcoming phases, the backend will extract text from your PDF and evaluate alignment against the role requirements.</p>
+                    </article>
+
+                    <article class="step-card">
+                        <div class="step-top">
+                            <span class="step-number">03</span>
+                            <div class="step-icon" aria-hidden="true">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                    <path d="M9 11l2.5 2.5L16 8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M12 3l8 3.5v5.5c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6.5L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <h3>Get Actionable Insights</h3>
+                        <p>Review structured feedback covering ATS readiness, missing skills, and tailored edits before applying.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 5 & 6. UPLOAD + JOB DESCRIPTION WORKSPACE ==================== -->
+        <section class="section section-workspace" id="analyzer">
+            <div class="container">
+                <div class="section-header">
+                    <span class="section-kicker">Workspace</span>
+                    <h2 class="section-title">Prepare your resume &amp; job description</h2>
+                    <p class="section-subtitle">
+                        Stage your PDF resume below to upload it in memory and extract its text with PyMuPDF. AI analysis and job matching will follow in upcoming phases.
+                    </p>
+                </div>
+
+                <div class="workspace-shell">
+                    <div class="workspace-bar">
+                        <div class="workspace-bar-title">
+                            <span class="status-dot-live" aria-hidden="true"></span>
+                            ResumeAI Input Studio
+                        </div>
+                        <div class="readiness-pills" aria-live="polite">
+                            <span class="readiness-pill" id="resumeReadiness">
+                                <span class="pill-dot"></span>
+                                Resume PDF
+                            </span>
+                            <span class="readiness-pill" id="jdReadiness">
+                                <span class="pill-dot"></span>
+                                Job Description
+                            </span>
+                        </div>
+                    </div>
+
+                    <form id="analyzerForm" class="workspace-grid" novalidate>
+                        <!-- 5. RESUME UPLOAD INTERFACE -->
+                        <div class="workspace-panel">
+                            <div class="panel-heading">
+                                <span class="panel-step">1</span>
+                                <div>
+                                    <h3>Upload Resume</h3>
+                                    <p>PDF format only &middot; Maximum size 5 MB</p>
+                                </div>
+                            </div>
+
+                            <!-- Drag-and-Drop Zone -->
+                            <div
+                                class="dropzone"
+                                id="dropzone"
+                                role="button"
+                                tabindex="0"
+                                aria-label="Upload PDF resume. Click or press Enter to browse, or drag and drop a file here."
+                                aria-describedby="fileError"
+                            >
+                                <input
+                                    type="file"
+                                    id="resumeFileInput"
+                                    name="resume"
+                                    accept=".pdf,application/pdf"
+                                    class="file-input-hidden"
+                                >
+
+                                <div class="dropzone-icon" aria-hidden="true">
+                                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                                        <path d="M12 16V5m0 0-4 4m4-4 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M4.5 16.5v1A2.5 2.5 0 0 0 7 20h10a2.5 2.5 0 0 0 2.5-2.5v-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                    </svg>
+                                </div>
+
+                                <p class="dropzone-title">
+                                    Drag &amp; drop your PDF here, or <span class="dropzone-link">browse files</span>
+                                </p>
+                                <p class="dropzone-meta">Single PDF document &middot; Up to 5 MB</p>
+                            </div>
+
+                            <!-- Selected File Display (Hidden until a valid PDF is chosen) -->
+                            <div class="file-card" id="selectedFileCard" hidden>
+                                <div class="file-card-icon" aria-hidden="true">PDF</div>
+                                <div class="file-card-details">
+                                    <span class="file-card-name" id="selectedFileName"></span>
+                                    <span class="file-card-size" id="selectedFileSize"></span>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="btn-icon-remove"
+                                    id="removeFileBtn"
+                                    aria-label="Remove selected resume file"
+                                >
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                        <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                    </svg>
+                                    <span>Remove</span>
+                                </button>
+                            </div>
+
+                            <!-- File Validation Error Message -->
+                            <p class="field-error" id="fileError" role="alert" aria-live="polite" hidden></p>
+
+                            <div class="panel-note">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path d="M12 3l8 3.5v5.5c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6.5L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                                </svg>
+                                <span>Your PDF is processed securely in memory to extract text and is never permanently saved to disk.</span>
+                            </div>
+                        </div>
+
+                        <!-- 6. JOB DESCRIPTION INPUT -->
+                        <div class="workspace-panel">
+                            <div class="panel-heading">
+                                <span class="panel-step">2</span>
+                                <div>
+                                    <h3>Job Description</h3>
+                                    <p>Paste the target role summary, responsibilities, and skills</p>
+                                </div>
+                            </div>
+
+                            <label for="jobDescription" class="sr-only">Job description</label>
+                            <textarea
+                                id="jobDescription"
+                                name="job_description"
+                                class="jd-textarea"
+                                rows="8"
+                                maxlength="10000"
+                                placeholder="Paste the full job description here (role title, required skills, experience, tools, and responsibilities)..."
+                                aria-describedby="jdHelp jdError"
+                            ></textarea>
+
+                            <div class="jd-meta-row" id="jdHelp">
+                                <span class="jd-hint">Minimum 30 characters recommended for validation</span>
+                                <span class="char-count" id="charCount">0 / 10,000 characters</span>
+                            </div>
+
+                            <!-- Job Description Validation Error Message -->
+                            <p class="field-error" id="jdError" role="alert" aria-live="polite" hidden></p>
+
+                            <div class="workspace-actions">
+                                <button type="button" class="btn btn-ghost-subtle" id="clearJdBtn">Clear</button>
+                                <button type="submit" class="btn btn-dark-action" id="analyzeBtn">
+                                    <span class="btn-spinner" id="uploadSpinner" aria-hidden="true" hidden></span>
+                                    <span id="analyzeBtnLabel">Extract PDF Text</span>
+                                    <svg id="analyzeBtnArrow" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                        <path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </button>
+                                <button type="button" class="btn btn-purple-primary" id="matchJobBtn">
+                                    <span class="btn-spinner" id="matchJobSpinner" aria-hidden="true" hidden></span>
+                                    <span id="matchJobBtnLabel">Match My Resume</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Upload / Extraction Status Banner (Success or Error) -->
+                        <div class="validation-banner" id="validationBanner" role="status" aria-live="polite" hidden>
+                            <div class="banner-icon" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+                                    <path d="M8.5 12.5l2.3 2.3 4.7-5.3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </div>
+                            <div class="banner-content">
+                                <strong id="bannerTitle">PDF text extracted</strong>
+                                <p id="bannerMessage"></p>
+                            </div>
+                        </div>
+
+                        <!-- Extracted Text Preview Panel (Real backend output only) -->
+                        <div class="extraction-panel" id="extractionPanel" hidden>
+                            <div class="extraction-header">
+                                <div class="extraction-heading">
+                                    <h4>Extracted Resume Text</h4>
+                                    <p id="extractionFilename"></p>
+                                </div>
+                                <div class="extraction-actions">
+                                    <button type="button" class="btn btn-secondary btn-sm" id="extractInfoBtn">
+                                        <span class="btn-spinner btn-spinner-dark" id="extractInfoSpinner" aria-hidden="true" hidden></span>
+                                        <span id="extractInfoBtnLabel">Extract Structured Info</span>
+                                    </button>
+                                    <button type="button" class="btn btn-primary btn-sm" id="aiAnalyzeBtn">
+                                        <span class="btn-spinner" id="aiAnalyzeSpinner" aria-hidden="true" hidden></span>
+                                        <span id="aiAnalyzeBtnLabel">Analyze Resume</span>
+                                    </button>
+                                    <button type="button" class="btn btn-secondary btn-sm" id="resetWorkspaceBtn">Reset</button>
+                                </div>
+                            </div>
+
+                            <div class="extraction-meta">
+                                <span class="meta-pill">Pages: <strong id="metaPageCount">—</strong></span>
+                                <span class="meta-pill">File size: <strong id="metaFileSize">—</strong></span>
+                                <span class="meta-pill">Words: <strong id="metaWordCount">—</strong></span>
+                                <span class="meta-pill">Characters: <strong id="metaCharCount">—</strong></span>
+                            </div>
+
+                            <pre class="extraction-text" id="extractedTextPreview" tabindex="0" aria-label="Extracted resume text preview"></pre>
+
+                            <p class="extraction-note">
+                                Extracted directly from your uploaded PDF in memory. Click <strong>Extract Structured Info</strong> to run rule-based Python extraction on this text.
+                            </p>
+                        </div>
+
+                        <!-- Phase 5: Structured Resume Information Panel -->
+                        <div class="structured-panel" id="structuredInfoPanel" hidden>
+                            <div class="extraction-header">
+                                <div class="extraction-heading">
+                                    <h4>Structured Resume Information</h4>
+                                    <p>Rule-based extraction using Python &amp; regular expressions &middot; Missing fields remain blank</p>
+                                </div>
+                                <span class="dash-chip" id="extractionMethodBadge">Rule-Based</span>
+                            </div>
+
+                            <p class="field-error" id="structuredError" role="alert" aria-live="polite" hidden></p>
+
+                            <div class="structured-grid">
+                                <!-- 1. Personal Information -->
+                                <section class="info-card info-card-full" aria-labelledby="piHeading">
+                                    <h5 id="piHeading">Personal Information</h5>
+                                    <dl class="info-kv-grid" id="personalInfoGrid"></dl>
+                                </section>
+
+                                <!-- 2. Technical Skills -->
+                                <section class="info-card info-card-full" aria-labelledby="tsHeading">
+                                    <h5 id="tsHeading">Technical Skills</h5>
+                                    <div class="skill-categories" id="technicalSkillsContainer"></div>
+                                </section>
+
+                                <!-- 3. Soft Skills -->
+                                <section class="info-card" aria-labelledby="ssHeading">
+                                    <h5 id="ssHeading">Soft Skills</h5>
+                                    <div id="softSkillsContainer"></div>
+                                </section>
+
+                                <!-- 4. Education -->
+                                <section class="info-card" aria-labelledby="eduHeading">
+                                    <h5 id="eduHeading">Education</h5>
+                                    <div id="educationContainer"></div>
+                                </section>
+
+                                <!-- 5. Work Experience -->
+                                <section class="info-card info-card-full" aria-labelledby="expHeading">
+                                    <h5 id="expHeading">Work Experience</h5>
+                                    <div id="experienceContainer"></div>
+                                </section>
+
+                                <!-- 6. Projects -->
+                                <section class="info-card info-card-full" aria-labelledby="projHeading">
+                                    <h5 id="projHeading">Projects</h5>
+                                    <div id="projectsContainer"></div>
+                                </section>
+                            </div>
+
+                            <!-- Transparency & Uncertainty Notes -->
+                            <div class="extraction-notes-box" id="extractionNotesBox" hidden></div>
+                        </div>
+
+                        <!-- Phase 6: AI-Powered Resume Analysis Panel -->
+                        <div class="structured-panel ai-panel" id="aiAnalysisPanel" hidden>
+                            <div class="extraction-header">
+                                <div class="extraction-heading">
+                                    <h4>AI-Powered Resume Analysis</h4>
+                                    <p id="aiModelMeta">OpenAI Responses API &middot; Evidence-based feedback</p>
+                                </div>
+                                <span class="dash-badge ai-badge" id="aiStatusBadge">AI Review</span>
+                            </div>
+
+                            <p class="field-error" id="aiAnalysisError" role="alert" aria-live="polite" hidden></p>
+
+                            <div id="aiAnalysisContent" hidden>
+                                <!-- Transparent Heuristic Score Card -->
+                                <div class="ats-card" id="atsScoreCard">
+                                    <div class="ats-score-header">
+                                        <div>
+                                            <span class="ats-kicker">ATS-Style Heuristic Estimate</span>
+                                            <div class="ats-score-row">
+                                                <span class="ats-score-num" id="atsScoreValue">—</span>
+                                                <span class="ats-score-max">/ 100</span>
+                                                <span class="confidence-badge" id="atsScoreLabel">—</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="ats-progress-track" aria-hidden="true">
+                                        <div class="ats-progress-fill" id="atsProgressFill"></div>
+                                    </div>
+                                    <div class="ats-breakdown" id="atsBreakdownList"></div>
+                                    <p class="ats-disclaimer" id="atsDisclaimer"></p>
+                                </div>
+
+                                <div class="structured-grid ai-results-grid">
+                                    <section class="info-card info-card-full" aria-labelledby="aiSummaryHeading">
+                                        <h5 id="aiSummaryHeading">Professional Summary</h5>
+                                        <p class="ai-summary-text" id="aiSummaryText"></p>
+                                    </section>
+
+                                    <section class="info-card card-accent-success" aria-labelledby="aiStrengthsHeading">
+                                        <h5 id="aiStrengthsHeading">Strengths</h5>
+                                        <div id="aiStrengthsContainer"></div>
+                                    </section>
+
+                                    <section class="info-card card-accent-warning" aria-labelledby="aiWeaknessesHeading">
+                                        <h5 id="aiWeaknessesHeading">Weaknesses</h5>
+                                        <div id="aiWeaknessesContainer"></div>
+                                    </section>
+
+                                    <section class="info-card info-card-full card-accent-brand" aria-labelledby="aiSuggestionsHeading">
+                                        <h5 id="aiSuggestionsHeading">Actionable Improvement Suggestions</h5>
+                                        <div id="aiSuggestionsContainer"></div>
+                                    </section>
+
+                                    <section class="info-card" aria-labelledby="aiMissingHeading">
+                                        <h5 id="aiMissingHeading">Missing Sections</h5>
+                                        <div id="aiMissingContainer"></div>
+                                    </section>
+
+                                    <section class="info-card" aria-labelledby="aiTechHeading">
+                                        <h5 id="aiTechHeading">Technical Skills</h5>
+                                        <div id="aiTechSkillsContainer"></div>
+                                    </section>
+
+                                    <section class="info-card" aria-labelledby="aiSoftHeading">
+                                        <h5 id="aiSoftHeading">Soft Skills</h5>
+                                        <div id="aiSoftSkillsContainer"></div>
+                                    </section>
+
+                                    <section class="info-card" aria-labelledby="aiEduHeading">
+                                        <h5 id="aiEduHeading">Education</h5>
+                                        <div id="aiEducationContainer"></div>
+                                    </section>
+
+                                    <section class="info-card info-card-full" aria-labelledby="aiExpHeading">
+                                        <h5 id="aiExpHeading">Work Experience</h5>
+                                        <div id="aiExperienceContainer"></div>
+                                    </section>
+
+                                    <section class="info-card info-card-full" aria-labelledby="aiProjHeading">
+                                        <h5 id="aiProjHeading">Projects</h5>
+                                        <div id="aiProjectsContainer"></div>
+                                    </section>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Phase 7: Job Description Match Panel -->
+                        <div class="structured-panel job-match-panel" id="jobMatchPanel" hidden>
+                            <div class="extraction-header">
+                                <div class="extraction-heading">
+                                    <h4>Job Description Match</h4>
+                                    <p>Transparent skill &amp; keyword comparison between your resume and the pasted job description</p>
+                                </div>
+                                <span class="dash-chip">Deterministic Match</span>
+                            </div>
+
+                            <p class="field-error" id="jobMatchError" role="alert" aria-live="polite" hidden></p>
+
+                            <div id="jobMatchContent" hidden>
+                                <!-- Match Percentage Summary Card -->
+                                <div class="ats-card">
+                                    <div class="ats-score-header">
+                                        <div>
+                                            <span class="ats-kicker">Resume-to-Job Match Score</span>
+                                            <div class="ats-score-row">
+                                                <span class="ats-score-num" id="matchScoreValue">—</span>
+                                                <span class="ats-score-max">%</span>
+                                                <span class="confidence-badge" id="matchScoreLabel">—</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="ats-progress-track" aria-hidden="true">
+                                        <div class="ats-progress-fill" id="matchProgressFill"></div>
+                                    </div>
+                                    <div class="ats-breakdown" id="matchBreakdownList"></div>
+                                    <p class="ats-disclaimer" id="matchDisclaimer"></p>
+                                </div>
+
+                                <div class="structured-grid">
+                                    <section class="info-card card-accent-success" aria-labelledby="matchSkillsHeading">
+                                        <h5 id="matchSkillsHeading">Matching Skills</h5>
+                                        <div id="matchingSkillsContainer"></div>
+                                    </section>
+
+                                    <section class="info-card card-accent-danger" aria-labelledby="missSkillsHeading">
+                                        <h5 id="missSkillsHeading">Missing Skills</h5>
+                                        <div id="missingSkillsContainer"></div>
+                                    </section>
+
+                                    <section class="info-card card-accent-success" aria-labelledby="matchKwHeading">
+                                        <h5 id="matchKwHeading">Matched Keywords</h5>
+                                        <div id="matchedKeywordsContainer"></div>
+                                    </section>
+
+                                    <section class="info-card card-accent-danger" aria-labelledby="missKwHeading">
+                                        <h5 id="missKwHeading">Missing Keywords</h5>
+                                        <div id="missingKeywordsContainer"></div>
+                                    </section>
+
+                                    <section class="info-card info-card-full card-accent-brand" aria-labelledby="matchSugHeading">
+                                        <h5 id="matchSugHeading">Actionable Suggestions</h5>
+                                        <p class="entry-sub match-exp-notice" id="matchExperienceNotice" hidden></p>
+                                        <div id="matchSuggestionsContainer"></div>
+                                    </section>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== 7. FOOTER ==================== -->
+    <footer class="footer">
+        <div class="container footer-inner">
+            <div class="footer-brand">
+                <a href="#home" class="brand brand-light" aria-label="ResumeAI home">
+                    <span class="brand-mark brand-mark-light" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                            <path d="M6 3.5h8.25L18.5 7.75V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                            <path d="M14 3.5V8h4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M8.5 12.25h7M8.5 15.75h4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                    <span class="brand-name">Resume<span class="brand-accent-light">AI</span></span>
+                </a>
+                <p class="footer-tagline">
+                    AI-Powered Resume Analysis &amp; Job Matching Platform. Built with Python, Flask, HTML, CSS, and JavaScript.
+                </p>
+            </div>
+
+            <nav class="footer-nav" aria-label="Footer navigation">
+                <span class="footer-nav-title">Navigation</span>
+                <a href="#home">Home</a>
+                <a href="#features">Features</a>
+                <a href="#how-it-works">How It Works</a>
+                <a href="#analyzer">Get Started</a>
+            </nav>
+
+            <div class="footer-meta">
+                <span class="footer-nav-title">Project Status</span>
+                <p class="footer-status-text">Phase 2 &middot; Frontend Interface</p>
+                <p class="footer-status-sub">Backend analysis, PDF parsing, and database integration are planned for upcoming phases.</p>
+            </div>
+        </div>
+
+        <div class="container footer-bottom">
+            <p>&copy; 2026 ResumeAI. All rights reserved.</p>
+            <p>AI Resume Analyzer &middot; Student SaaS Project</p>
+        </div>
+    </footer>
+
+    <!-- Main JavaScript served via Flask static path -->
+    <script src="{{ url_for('static', filename='js/script.js') }}" defer></script>
+</body>
+</html>
