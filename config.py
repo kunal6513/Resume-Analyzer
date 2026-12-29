@@ -24,11 +24,11 @@ class BaseConfig:
     # Secret key is always read from the environment (never hardcoded for production)
     SECRET_KEY = os.getenv("SECRET_KEY")
 
-    # OpenAI API settings (loaded strictly from environment / .env; never expose to frontend)
-    OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-    OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-    OPENAI_TIMEOUT_SECONDS = float(os.getenv("OPENAI_TIMEOUT_SECONDS", "45"))
-    OPENAI_MAX_RETRIES = 1
+    # Groq API settings (loaded strictly from environment / .env; never expose to frontend)
+    GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+    GROQ_MODEL = os.getenv("GROQ_MODEL")
+    GROQ_TIMEOUT_SECONDS = float(os.getenv("GROQ_TIMEOUT_SECONDS", "60"))
+    GROQ_MAX_RETRIES = min(2, max(0, int(os.getenv("GROQ_MAX_RETRIES", "2"))))
 
     # Default flags
     DEBUG = False

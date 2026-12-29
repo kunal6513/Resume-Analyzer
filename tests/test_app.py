@@ -2,7 +2,7 @@
 Focused Phase 9 automated test suite for ResumeAI (uses stdlib unittest).
 
 Covers PDF upload & validation, structured extraction, AI analysis (mocked —
-never calls OpenAI or spends API credits), deterministic job matching,
+never calls Groq or spends API credits), deterministic job matching,
 error handlers, security headers, privacy checks, favicon, and frontend integrity.
 
 Run with:
@@ -20,11 +20,14 @@ from unittest.mock import MagicMock, patch
 
 import httpx
 import pymupdf
-from openai import (
+from groq import (
     APIConnectionError,
     APITimeoutError,
     AuthenticationError,
     BadRequestError,
+    InternalServerError,
+    NotFoundError,
+    PermissionDeniedError,
     RateLimitError,
 )
 
@@ -235,64 +238,177 @@ class TestResumeAI(unittest.TestCase):
         )
 
         # Missing & placeholder key
-        for bad_key in (None, "", "your-openai-api-key-here"):
-            self.app.config["OPENAI_API_KEY"] = bad_key
+        for bad_key in (None, "", "your-groq-api-key-here"):
+            self.app.config["GROQ_API_KEY"] = bad_key
+            self.app.config["GROQ_MODEL"] = "openai/gpt-oss-120b"
             r = self.client.post("/api/resume/analyze", json={"text": FRESHER_RESUME})
             self.assertEqual(r.status_code, 503)
             self.assertEqual(r.get_json()["error_code"], "MISSING_API_KEY")
 
-        self.app.config["OPENAI_API_KEY"] = "sk-test-unit-only-key"
-        req = httpx.Request("POST", "https://api.openai.com/v1/responses")
+        # Missing & placeholder model
+        self.app.config["GROQ_API_KEY"] = "test-unit-only-groq-key"
+        for bad_model in (None, "", "your-groq-model"):
+            self.app.config["GROQ_MODEL"] = bad_model
+            r = self.client.post("/api/resume/analyze", json={"text": FRESHER_RESUME})
+            self.assertEqual(r.status_code, 503)
+            self.assertEqual(r.get_json()["error_code"], "MISSING_MODEL")
+
+        self.app.config["GROQ_MODEL"] = "openai/gpt-oss-120b"
+        req = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
         failures = [
             (
-                AuthenticationError("bad", response=httpx.Response(401, request=req), body=None),
+                AuthenticationError("bad key", response=httpx.Response(401, request=req), body=None),
                 401,
                 "INVALID_API_KEY",
+                False,
+            ),
+            (
+                PermissionDeniedError("forbidden", response=httpx.Response(403, request=req), body=None),
+                401,
+                "INVALID_API_KEY",
+                False,
+            ),
+            (
+                NotFoundError("model not found", response=httpx.Response(404, request=req), body=None),
+                400,
+                "INVALID_MODEL",
+                False,
+            ),
+            (
+                BadRequestError("invalid request", response=httpx.Response(400, request=req), body=None),
+                400,
+                "AI_BAD_REQUEST",
+                False,
             ),
             (
                 RateLimitError(
-                    "quota",
+                    "quota exceeded",
                     response=httpx.Response(429, request=req),
-                    body={"error": {"code": "insufficient_quota"}},
+                    body={"error": {"code": "insufficient_quota", "message": "Quota exceeded"}},
                 ),
-                402,
-                "INSUFFICIENT_CREDITS",
+                429,
+                "QUOTA_EXCEEDED",
+                False,
             ),
             (
                 RateLimitError(
-                    "rate",
+                    "rate limit",
                     response=httpx.Response(429, request=req),
-                    body={"error": {"code": "rate_limit_exceeded"}},
+                    body={"error": {"code": "rate_limit_exceeded", "message": "Too many requests"}},
                 ),
                 429,
                 "RATE_LIMITED",
+                True,
             ),
-            (APITimeoutError(request=req), 504, "API_TIMEOUT"),
-            (APIConnectionError(request=req), 502, "API_CONNECTION_ERROR"),
             (
-                BadRequestError("bad", response=httpx.Response(400, request=req), body=None),
-                400,
-                "AI_BAD_REQUEST",
+                InternalServerError(
+                    "unavailable",
+                    response=httpx.Response(503, request=req),
+                    body={"error": {"message": "Service unavailable"}},
+                ),
+                502,
+                "AI_API_ERROR",
+                True,
             ),
+            (
+                InternalServerError(
+                    "gateway timeout",
+                    response=httpx.Response(504, request=req),
+                    body={"error": {"message": "Deadline exceeded"}},
+                ),
+                504,
+                "API_TIMEOUT",
+                True,
+            ),
+            (APITimeoutError(request=req), 504, "API_TIMEOUT", True),
+            (APIConnectionError(request=req), 502, "API_CONNECTION_ERROR", True),
         ]
-        for exc, status, code in failures:
-            with self.subTest(error_code=code):
-                with patch("app.services.ai_service.OpenAI") as mock_openai:
-                    mock_openai.return_value.responses.create.side_effect = exc
+        for exc, status, code, should_retry in failures:
+            with self.subTest(error_code=code, exc_type=type(exc).__name__):
+                with (
+                    patch("app.services.ai_service.time.sleep") as mock_sleep,
+                    patch("app.services.ai_service.Groq") as mock_client,
+                ):
+                    mock_client.return_value.chat.completions.create.side_effect = exc
                     r = self.client.post("/api/resume/analyze", json={"text": FRESHER_RESUME})
                     self.assertEqual(r.status_code, status)
                     self.assertEqual(r.get_json()["error_code"], code)
-                    self.assertNotIn("sk-test-unit-only-key", json.dumps(r.get_json()))
+                    self.assertNotIn("test-unit-only-groq-key", json.dumps(r.get_json()))
+                    # Verify hidden SDK retries are disabled (max_retries=0)
+                    self.assertEqual(mock_client.call_args.kwargs["max_retries"], 0)
+                    if should_retry:
+                        self.assertEqual(mock_client.return_value.chat.completions.create.call_count, 3)
+                        self.assertEqual([c.args[0] for c in mock_sleep.call_args_list], [1.0, 2.0])
+                    else:
+                        self.assertEqual(mock_client.return_value.chat.completions.create.call_count, 1)
+                        mock_sleep.assert_not_called()
 
-        # Malformed JSON & missing field
-        with patch("app.services.ai_service.OpenAI") as mock_openai:
-            mock_resp = MagicMock()
-            mock_resp.output_text = "{invalid"
-            mock_resp.model = "mock-model"
-            mock_openai.return_value.responses.create.return_value = mock_resp
+        valid_json = json.dumps(
+            {
+                "professional_summary": "BCA student with Python and Flask skills.",
+                "technical_skills": ["Python", "Flask", "SQL"],
+                "soft_skills": ["Communication"],
+                "education": ["BCA — Example University (2026)"],
+                "work_experience": [],
+                "projects": ["ResumeAI: PDF analyzer"],
+                "strengths": ["Clear project work"],
+                "weaknesses": ["No prior employment listed"],
+                "missing_sections": ["Work Experience"],
+                "improvement_suggestions": ["Quantify project outcomes."],
+            }
+        )
+
+        def _make_groq_resp(content, model="openai/gpt-oss-120b", refusal=None):
+            resp = MagicMock()
+            resp.model = model
+            msg = MagicMock()
+            msg.content = content
+            msg.refusal = refusal
+            choice = MagicMock()
+            choice.message = msg
+            resp.choices = [choice]
+            return resp
+
+        # Retry succeeds after transient 504 -> 503 -> 200 OK
+        with (
+            patch("app.services.ai_service.time.sleep") as mock_sleep,
+            patch("app.services.ai_service.Groq") as mock_client,
+        ):
+            mock_client.return_value.chat.completions.create.side_effect = [
+                InternalServerError("timeout", response=httpx.Response(504, request=req), body=None),
+                InternalServerError("busy", response=httpx.Response(503, request=req), body=None),
+                _make_groq_resp(valid_json),
+            ]
+            r = self.client.post("/api/resume/analyze", json={"text": FRESHER_RESUME})
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(mock_client.return_value.chat.completions.create.call_count, 3)
+            self.assertEqual([c.args[0] for c in mock_sleep.call_args_list], [1.0, 2.0])
+
+        # Malformed JSON & refusal
+        with patch("app.services.ai_service.Groq") as mock_client:
+            mock_client.return_value.chat.completions.create.return_value = _make_groq_resp("{invalid")
             r = self.client.post("/api/resume/analyze", json={"text": FRESHER_RESUME})
             self.assertEqual(r.status_code, 502)
             self.assertEqual(r.get_json()["error_code"], "MALFORMED_RESPONSE")
+
+        with patch("app.services.ai_service.Groq") as mock_client:
+            mock_client.return_value.chat.completions.create.return_value = _make_groq_resp(
+                "", refusal="Cannot process document."
+            )
+            r = self.client.post("/api/resume/analyze", json={"text": FRESHER_RESUME})
+            self.assertEqual(r.status_code, 502)
+            self.assertEqual(r.get_json()["error_code"], "MODEL_REFUSAL")
+
+        # Valid mocked Groq response preserves exact contract
+        with patch("app.services.ai_service.Groq") as mock_client:
+            mock_client.return_value.chat.completions.create.return_value = _make_groq_resp(valid_json)
+            r = self.client.post("/api/resume/analyze", json={"text": FRESHER_RESUME})
+            self.assertEqual(r.status_code, 200)
+            body = r.get_json()
+            self.assertEqual(body["status"], "success")
+            self.assertEqual(body["model"], "openai/gpt-oss-120b")
+            self.assertEqual(body["ats_heuristic"]["max_score"], 100)
+            self.assertIn("Python", body["analysis"]["technical_skills"])
 
         with self.assertRaises(AIAnalysisError):
             validate_ai_analysis_payload(json.dumps({"professional_summary": "Only summary"}))
@@ -303,9 +419,9 @@ class TestResumeAI(unittest.TestCase):
         self.assertEqual(ats["score"], sum(b["score"] for b in ats["breakdown"]))
         self.assertEqual(sum(b["max_score"] for b in ats["breakdown"]), 100)
 
-    # ---------- 4. Job Matching (Independent of OpenAI) ----------
-    def test_job_matching_works_without_openai(self):
-        self.app.config["OPENAI_API_KEY"] = None
+    # ---------- 4. Job Matching (Independent of Groq) ----------
+    def test_job_matching_works_without_groq(self):
+        self.app.config["GROQ_API_KEY"] = None
         r = self.client.post(
             "/api/jobs/match",
             json={"resume_text": FRESHER_RESUME, "job_description": SAMPLE_JD},

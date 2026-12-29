@@ -1,15 +1,15 @@
 /**
- * ResumeAI — Frontend Interactivity & Phase 4 PDF Upload Integration
+ * ResumeAI — Frontend Interactivity & API Integration
  * Pure Vanilla JavaScript (no external libraries).
  *
  * Handles:
- * - Navbar scroll state & active section link highlighting
- * - Responsive mobile menu toggle
+ * - Navbar scroll state, active section highlighting & mobile menu toggle
  * - Drag-and-drop & click/keyboard PDF selection with validation (<= 5 MB)
- * - Selected file display & removal
- * - Job description character count & clear action
- * - Uploading the PDF to `POST /api/resume/upload` via fetch()
- * - Loading indicator, success/error banners, extracted text preview, and reset
+ * - In-memory PDF upload & text extraction (`POST /api/resume/upload`)
+ * - Rule-based structured info extraction (`POST /api/resume/extract`)
+ * - Groq AI resume analysis & heuristic ATS score (`POST /api/resume/analyze`)
+ * - Deterministic job description matching (`POST /api/jobs/match`)
+ * - Live hero workspace status card sync, loading locks, clear & reset flows
  */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -125,10 +125,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const matchExperienceNotice = document.getElementById("matchExperienceNotice");
     const matchSuggestionsContainer = document.getElementById("matchSuggestionsContainer");
 
-    // Hero preview header (reflects real staged/extracted state without fake scores)
+    // Hero live status card elements (reflect real user actions only, no fake scores)
     const previewFileName = document.getElementById("previewFileName");
     const previewFileMeta = document.getElementById("previewFileMeta");
     const previewStatusPill = document.getElementById("previewStatusPill");
+    const previewAtsValue = document.getElementById("previewAtsValue");
+    const previewAtsHint = document.getElementById("previewAtsHint");
+    const previewMatchValue = document.getElementById("previewMatchValue");
+    const previewMatchHint = document.getElementById("previewMatchHint");
+    const previewModPdf = document.getElementById("previewModPdf");
+    const previewModStruct = document.getElementById("previewModStruct");
+    const previewModAi = document.getElementById("previewModAi");
+    const previewModMatch = document.getElementById("previewModMatch");
 
     // Local frontend state
     let selectedFile = null;
@@ -139,6 +147,12 @@ document.addEventListener("DOMContentLoaded", () => {
     let lastExtractionMetadata = null;
     let lastExtractedText = "";
     let lastParsedResume = null;
+    let lastAtsSummary = null;
+    let lastMatchSummary = null;
+
+    function isAnyTaskRunning() {
+        return isUploading || isExtractingInfo || isAnalyzingAI || isMatchingJob;
+    }
 
     // ==================== Utilities ====================
     function formatFileSize(bytes) {
@@ -190,6 +204,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function hideJobMatchPanel() {
+        lastMatchSummary = null;
         jobMatchPanel.hidden = true;
         jobMatchContent.hidden = true;
         jobMatchError.hidden = true;
@@ -240,11 +255,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function hideAiPanel() {
+        lastAtsSummary = null;
         aiAnalysisPanel.hidden = true;
         aiAnalysisContent.hidden = true;
         aiAnalysisError.hidden = true;
         aiAnalysisError.textContent = "";
-        aiModelMeta.textContent = "OpenAI Responses API · Evidence-based feedback";
+        aiModelMeta.textContent = "Groq API · Evidence-based feedback";
         atsScoreValue.textContent = "—";
         atsScoreLabel.textContent = "—";
         atsProgressFill.style.width = "0%";
@@ -294,8 +310,11 @@ document.addEventListener("DOMContentLoaded", () => {
         isUploading = loading;
         analyzeBtn.disabled = loading;
         matchJobBtn.disabled = loading;
+        extractInfoBtn.disabled = loading;
+        aiAnalyzeBtn.disabled = loading;
         removeFileBtn.disabled = loading;
         clearJdBtn.disabled = loading;
+        resetWorkspaceBtn.disabled = loading;
         analyzeBtn.setAttribute("aria-busy", String(loading));
         uploadSpinner.hidden = !loading;
         analyzeBtnArrow.hidden = loading;
@@ -321,7 +340,7 @@ document.addEventListener("DOMContentLoaded", () => {
         resumeReadiness.classList.toggle("is-complete", hasValidResume);
         jdReadiness.classList.toggle("is-complete", hasValidJd);
 
-        // Sync hero preview header honestly with actual staged/extracted input
+        // Sync hero status card honestly with actual staged/completed state
         if (hasValidResume && lastExtractionMetadata) {
             previewFileName.textContent = selectedFile.name;
             previewFileMeta.textContent =
@@ -338,7 +357,7 @@ document.addEventListener("DOMContentLoaded", () => {
             previewStatusPill.classList.remove("is-ready");
         } else {
             previewFileName.textContent = "No resume selected yet";
-            previewFileMeta.textContent = "Select a PDF below to stage it";
+            previewFileMeta.textContent = "Select a PDF below to begin";
             if (jdTextarea.value.trim().length > 0) {
                 previewStatusPill.textContent = "In progress";
                 previewStatusPill.classList.add("is-staged");
@@ -348,6 +367,37 @@ document.addEventListener("DOMContentLoaded", () => {
                 previewStatusPill.classList.remove("is-staged", "is-ready");
             }
         }
+
+        // Sync live metric tiles
+        if (lastAtsSummary) {
+            previewAtsValue.textContent = `${lastAtsSummary.score}/${lastAtsSummary.max_score}`;
+            previewAtsValue.classList.add("is-populated");
+            previewAtsHint.textContent = lastAtsSummary.label || "Heuristic estimate";
+        } else {
+            previewAtsValue.textContent = "—";
+            previewAtsValue.classList.remove("is-populated");
+            previewAtsHint.textContent = "Run Analyze Resume below";
+        }
+
+        if (lastMatchSummary) {
+            previewMatchValue.textContent = `${lastMatchSummary.percentage}%`;
+            previewMatchValue.classList.add("is-populated");
+            previewMatchHint.textContent = lastMatchSummary.label || "Deterministic match";
+        } else {
+            previewMatchValue.textContent = "—";
+            previewMatchValue.classList.remove("is-populated");
+            previewMatchHint.textContent = "Paste JD & match below";
+        }
+
+        // Sync module chips
+        const setModChip = (el, done) => {
+            el.textContent = done ? "Done" : "Ready";
+            el.classList.toggle("is-done", done);
+        };
+        setModChip(previewModPdf, Boolean(lastExtractionMetadata));
+        setModChip(previewModStruct, Boolean(lastParsedResume));
+        setModChip(previewModAi, Boolean(lastAtsSummary));
+        setModChip(previewModMatch, Boolean(lastMatchSummary));
     }
 
     // ==================== 1. Navbar & Mobile Menu ====================
@@ -469,13 +519,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     dropzone.addEventListener("click", () => {
-        if (!isUploading) {
+        if (!isAnyTaskRunning()) {
             fileInput.click();
         }
     });
 
     dropzone.addEventListener("keydown", (event) => {
-        if ((event.key === "Enter" || event.key === " ") && !isUploading) {
+        if ((event.key === "Enter" || event.key === " ") && !isAnyTaskRunning()) {
             event.preventDefault();
             fileInput.click();
         }
@@ -492,7 +542,7 @@ document.addEventListener("DOMContentLoaded", () => {
         dropzone.addEventListener(eventName, (event) => {
             event.preventDefault();
             event.stopPropagation();
-            if (!isUploading) {
+            if (!isAnyTaskRunning()) {
                 dropzone.classList.add("is-dragover");
             }
         });
@@ -513,7 +563,7 @@ document.addEventListener("DOMContentLoaded", () => {
         event.stopPropagation();
         dropzone.classList.remove("is-dragover");
 
-        if (isUploading) {
+        if (isAnyTaskRunning()) {
             return;
         }
 
@@ -889,7 +939,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 body: JSON.stringify({ text: lastExtractedText }),
             });
 
-            const data = await response.json();
+            let data = null;
+            try {
+                data = await response.json();
+            } catch {
+                throw new Error("The server returned an unexpected response. Please try again.");
+            }
             if (!response.ok || data.status !== "success") {
                 const msg = (data && data.message) || "Failed to extract structured resume information.";
                 structuredError.textContent = msg;
@@ -908,6 +963,7 @@ document.addEventListener("DOMContentLoaded", () => {
             renderProjects(parsed.projects || []);
             renderNotes(parsed.extraction_notes || null);
 
+            updateReadinessUI();
             structuredInfoPanel.hidden = false;
             structuredInfoPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
         } catch (error) {
@@ -991,10 +1047,17 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            const modelName = data.model || "OpenAI";
+            const modelName = data.model || "Groq";
             aiModelMeta.textContent = `Model: ${modelName} · Evidence-based AI analysis + heuristic estimate`;
 
-            renderAtsHeuristic(data.ats_heuristic || {});
+            const atsData = data.ats_heuristic || {};
+            renderAtsHeuristic(atsData);
+            lastAtsSummary = {
+                score: Number(atsData.score ?? 0),
+                max_score: Number(atsData.max_score ?? 100),
+                label: atsData.label || "Heuristic estimate",
+            };
+            updateReadinessUI();
 
             const analysis = data.analysis || {};
             aiSummaryText.textContent = analysis.professional_summary || "";
@@ -1113,9 +1176,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const result = data.data || {};
             const pct = Math.max(0, Math.min(100, Number(result.match_percentage ?? 0)));
+            lastMatchSummary = {
+                percentage: pct,
+                label: result.match_label || "Match Result",
+            };
             matchScoreValue.textContent = String(pct);
             matchScoreLabel.textContent = result.match_label || "Match Result";
             matchProgressFill.style.width = `${pct}%`;
+            updateReadinessUI();
 
             // Render transparent score breakdown
             matchBreakdownList.replaceChildren();
@@ -1190,7 +1258,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     analyzerForm.addEventListener("submit", (event) => {
         event.preventDefault();
-        if (isUploading) {
+        if (isAnyTaskRunning()) {
             return;
         }
 

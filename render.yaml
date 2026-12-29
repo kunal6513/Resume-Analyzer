@@ -10,9 +10,11 @@ services:
         value: production
       - key: SECRET_KEY
         generateValue: true
-      - key: OPENAI_API_KEY
+      - key: GROQ_API_KEY
         sync: false
-      - key: OPENAI_MODEL
+      - key: GROQ_MODEL
         sync: false
-      - key: OPENAI_TIMEOUT_SECONDS
-        value: "45"
+      - key: GROQ_TIMEOUT_SECONDS
+        value: "60"
+      - key: GROQ_MAX_RETRIES
+        value: "2"

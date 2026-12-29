@@ -7,7 +7,7 @@ target job description using deterministic Python matching logic.
 Privacy & Security:
 - Runs strictly in memory without saving resumes or job descriptions to disk.
 - Never logs resume text, personal information, job descriptions, or secrets.
-- Works completely independently of OpenAI (no external API calls required).
+- Works completely independently of Groq (no external API calls required).
 """
 
 from flask import Blueprint, current_app, jsonify, request

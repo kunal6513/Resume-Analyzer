@@ -1,9 +1,9 @@
 """
-AI-powered resume analysis service for ResumeAI using the official OpenAI SDK
-and the Responses API.
+AI-powered resume analysis service for ResumeAI using the official Groq Python SDK
+(`groq`).
 
 Responsibilities:
-- Call OpenAI's Responses API using OPENAI_API_KEY and OPENAI_MODEL from config.
+- Call the Groq Chat Completions API using GROQ_API_KEY and GROQ_MODEL from config.
 - Validate the returned JSON schema strictly before sending data to the frontend.
 - Compute a transparent, deterministic ATS-style heuristic score from Phase 5 signals
   (never asks the LLM to invent scores and never claims guaranteed ATS compatibility).
@@ -16,16 +16,29 @@ Privacy & Security:
 
 import json
 import re
+import time
 
-from openai import (
+from groq import (
     APIConnectionError,
     APIStatusError,
     APITimeoutError,
     AuthenticationError,
     BadRequestError,
-    OpenAI,
+    Groq,
+    InternalServerError,
+    NotFoundError,
+    PermissionDeniedError,
     RateLimitError,
 )
+
+MAX_ALLOWED_RETRIES = 2
+RETRYABLE_HTTP_CODES = {429, 503, 504}
+RETRY_BASE_DELAY_SECONDS = 1.0
+RETRY_MAX_DELAY_SECONDS = 4.0
+DEFAULT_REQUEST_TIMEOUT_SECONDS = 60.0
+MIN_REQUEST_TIMEOUT_SECONDS = 5.0
+MAX_REQUEST_TIMEOUT_SECONDS = 120.0
+OVERALL_BUDGET_SECONDS = 105.0  # Stay safely below Gunicorn's 120s worker timeout
 
 REQUIRED_LIST_FIELDS = (
     "technical_skills",
@@ -86,11 +99,12 @@ Return ONLY valid JSON matching this exact structure:
 class AIAnalysisError(Exception):
     """Raised when AI analysis cannot be completed safely."""
 
-    def __init__(self, message, status_code=500, error_code="ANALYSIS_ERROR"):
+    def __init__(self, message, status_code=500, error_code="ANALYSIS_ERROR", diagnostic=None):
         super().__init__(message)
         self.message = message
         self.status_code = status_code
         self.error_code = error_code
+        self.diagnostic = diagnostic
 
 
 # ==================== Transparent ATS-Style Heuristic Scoring ====================
@@ -314,35 +328,35 @@ def compute_ats_heuristic_score(resume_text, parsed_resume):
 
 # ==================== Response Validation ====================
 def _extract_text_from_response(response):
-    """Safely extract text content from an OpenAI Responses API result."""
-    output_text = getattr(response, "output_text", None)
-    if isinstance(output_text, str) and output_text.strip():
-        return output_text.strip()
-
-    # Fallback inspection of structured output items
-    output_items = getattr(response, "output", None) or []
-    parts = []
-    for item in output_items:
-        for content in getattr(item, "content", None) or []:
-            content_type = getattr(content, "type", "")
-            if content_type == "refusal":
-                raise AIAnalysisError(
-                    "The AI model declined to analyze this document.",
-                    status_code=502,
-                    error_code="MODEL_REFUSAL",
-                )
-            text_val = getattr(content, "text", None)
-            if isinstance(text_val, str) and text_val.strip():
-                parts.append(text_val.strip())
-
-    combined = "\n".join(parts).strip()
-    if not combined:
+    """Safely extract message content from a Groq Chat Completions response."""
+    choices = getattr(response, "choices", None) or []
+    if not choices:
         raise AIAnalysisError(
             "The AI service returned an empty response. Please try again.",
             status_code=502,
             error_code="MALFORMED_RESPONSE",
         )
-    return combined
+
+    first_choice = choices[0]
+    message = getattr(first_choice, "message", None)
+
+    refusal = getattr(message, "refusal", None) if message else None
+    if isinstance(refusal, str) and refusal.strip():
+        raise AIAnalysisError(
+            "The AI model declined to analyze this document.",
+            status_code=502,
+            error_code="MODEL_REFUSAL",
+        )
+
+    content = getattr(message, "content", None) if message else None
+    if isinstance(content, str) and content.strip():
+        return content.strip()
+
+    raise AIAnalysisError(
+        "The AI service returned an empty response. Please try again.",
+        status_code=502,
+        error_code="MALFORMED_RESPONSE",
+    )
 
 
 def _clean_string_list(value, field_name):
@@ -371,7 +385,7 @@ def _clean_string_list(value, field_name):
 
 
 def validate_ai_analysis_payload(raw_text):
-    """Parse and strictly validate JSON returned by the OpenAI Responses API."""
+    """Parse and strictly validate JSON returned by the Groq API."""
     # Guard against accidental markdown code fences
     stripped = raw_text.strip()
     if stripped.startswith("```"):
@@ -414,30 +428,165 @@ def validate_ai_analysis_payload(raw_text):
     return validated
 
 
-def _is_insufficient_quota_error(exc):
-    """Distinguish exhausted OpenAI credits/quota from temporary rate limits."""
-    code = getattr(exc, "code", None)
-    if code == "insufficient_quota":
-        return True
+# ==================== Safe Logging & Error Mapping ====================
+def _sanitize_error_text(text, secret_key=None, max_length=400):
+    """Redact potential secrets/keys and truncate text before logging."""
+    cleaned = str(text or "").strip()
+    if secret_key:
+        cleaned = cleaned.replace(secret_key, "[REDACTED]")
+    cleaned = re.sub(r"\bgsk_[0-9A-Za-z\-_]{10,}", "[REDACTED]", cleaned)
+    cleaned = re.sub(r"\bsk-[0-9A-Za-z\-_]{10,}", "[REDACTED]", cleaned)
+    cleaned = re.sub(r"AIza[0-9A-Za-z\-_]{10,}", "[REDACTED]", cleaned)
+    cleaned = re.sub(r"(?i)(key|api[_-]?key|token)=([^&\s]+)", r"\1=[REDACTED]", cleaned)
+    cleaned = re.sub(r"(?i)bearer\s+\S+", "Bearer [REDACTED]", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    if len(cleaned) > max_length:
+        cleaned = cleaned[:max_length] + "..."
+    return cleaned
+
+
+def _format_api_error_diagnostic(exc, secret_key=None):
+    """Build a safe server-side diagnostic string for a Groq API error."""
+    exc_type = type(exc).__name__
+    http_code = getattr(exc, "status_code", None)
+    raw_message = getattr(exc, "message", None)
+    if not raw_message:
+        body = getattr(exc, "body", None)
+        if isinstance(body, dict) and isinstance(body.get("error"), dict):
+            raw_message = body["error"].get("message")
+    safe_msg = _sanitize_error_text(raw_message or "", secret_key=secret_key)
+    parts = [f"type={exc_type}"]
+    if http_code is not None:
+        parts.append(f"http_code={http_code}")
+    if safe_msg:
+        parts.append(f"message={safe_msg}")
+    return " ".join(parts)
+
+
+def _is_quota_exhausted(exc):
+    """Distinguish exhausted quota/billing errors from temporary rate limits."""
     body = getattr(exc, "body", None)
     if isinstance(body, dict):
         err = body.get("error")
-        if isinstance(err, dict) and err.get("code") == "insufficient_quota":
-            return True
-    return "insufficient_quota" in str(exc).lower()
+        if isinstance(err, dict):
+            code = str(err.get("code") or "").lower()
+            msg = str(err.get("message") or "").lower()
+            if "insufficient_quota" in code or "quota" in msg or "billing" in msg:
+                return True
+    raw = str(getattr(exc, "message", "") or exc).lower()
+    return "insufficient_quota" in raw or "billing" in raw
 
 
-# ==================== OpenAI Responses API Entry Point ====================
+def _is_retryable_error(exc):
+    """
+    Return True ONLY for transient Groq failures (429 non-quota rate limit, 503, 504,
+    or connection/timeout errors). Never retries permanent 4xx errors.
+    """
+    if isinstance(exc, (APITimeoutError, APIConnectionError, TimeoutError, ConnectionError)):
+        return True
+    if isinstance(exc, RateLimitError):
+        return not _is_quota_exhausted(exc)
+    if isinstance(exc, (InternalServerError, APIStatusError)):
+        return getattr(exc, "status_code", None) in RETRYABLE_HTTP_CODES
+    return False
+
+
+def _compute_backoff_delay(attempt_index):
+    """Bounded exponential backoff delay in seconds (attempt 0 -> 1s, attempt 1 -> 2s)."""
+    return min(RETRY_MAX_DELAY_SECONDS, RETRY_BASE_DELAY_SECONDS * (2 ** attempt_index))
+
+
+def _map_groq_error(exc, secret_key=None):
+    """Map Groq SDK exceptions into safe, user-facing AIAnalysisError values."""
+    diagnostic = _format_api_error_diagnostic(exc, secret_key=secret_key)
+
+    if isinstance(exc, (AuthenticationError, PermissionDeniedError)):
+        return AIAnalysisError(
+            "Invalid or unauthorized Groq API key. Please check GROQ_API_KEY in your .env file.",
+            status_code=401,
+            error_code="INVALID_API_KEY",
+            diagnostic=diagnostic,
+        )
+
+    if isinstance(exc, RateLimitError):
+        if _is_quota_exhausted(exc):
+            return AIAnalysisError(
+                "Groq API quota exceeded or exhausted. Please check your usage limits and billing in the Groq Console.",
+                status_code=429,
+                error_code="QUOTA_EXCEEDED",
+                diagnostic=diagnostic,
+            )
+        return AIAnalysisError(
+            "Groq API rate limit reached. Please wait a moment and try again.",
+            status_code=429,
+            error_code="RATE_LIMITED",
+            diagnostic=diagnostic,
+        )
+
+    if isinstance(exc, NotFoundError):
+        return AIAnalysisError(
+            "The configured Groq model was not found or is unsupported. Please verify GROQ_MODEL in your .env file.",
+            status_code=400,
+            error_code="INVALID_MODEL",
+            diagnostic=diagnostic,
+        )
+
+    if isinstance(exc, BadRequestError):
+        return AIAnalysisError(
+            "The Groq API rejected the request. Please verify GROQ_MODEL in your .env file.",
+            status_code=400,
+            error_code="AI_BAD_REQUEST",
+            diagnostic=diagnostic,
+        )
+
+    if isinstance(exc, (APITimeoutError, TimeoutError)):
+        return AIAnalysisError(
+            "The AI analysis request timed out. Please try again in a moment.",
+            status_code=504,
+            error_code="API_TIMEOUT",
+            diagnostic=diagnostic,
+        )
+
+    if isinstance(exc, (APIConnectionError, ConnectionError)):
+        return AIAnalysisError(
+            "Could not connect to the Groq API. Check your internet connection and try again.",
+            status_code=502,
+            error_code="API_CONNECTION_ERROR",
+            diagnostic=diagnostic,
+        )
+
+    if isinstance(exc, APIStatusError) and getattr(exc, "status_code", None) == 504:
+        return AIAnalysisError(
+            "The AI analysis request timed out. Please try again in a moment.",
+            status_code=504,
+            error_code="API_TIMEOUT",
+            diagnostic=diagnostic,
+        )
+
+    return AIAnalysisError(
+        "The Groq service returned an error while analyzing the resume. Please try again.",
+        status_code=502,
+        error_code="AI_API_ERROR",
+        diagnostic=diagnostic,
+    )
+
+
+# ==================== Groq API Entry Point ====================
 def analyze_resume_with_ai(
     resume_text,
     api_key,
-    model="gpt-4o-mini",
-    timeout=45.0,
-    max_retries=1,
+    model=None,
+    timeout=DEFAULT_REQUEST_TIMEOUT_SECONDS,
+    max_retries=MAX_ALLOWED_RETRIES,
+    total_budget=OVERALL_BUDGET_SECONDS,
 ):
     """
-    Send extracted resume text to the OpenAI Responses API and return
-    validated structured analysis JSON.
+    Send extracted resume text to the Groq Chat Completions API via `groq`
+    and return validated structured analysis JSON.
+
+    Uses explicit bounded retries (max 2) with exponential backoff for temporary
+    errors while disabling hidden SDK retries (max_retries=0) so requests never
+    stack or exceed the worker timeout.
 
     Never logs resume text, personal data, or the API key.
     """
@@ -451,12 +600,25 @@ def analyze_resume_with_ai(
     cleaned_key = (api_key or "").strip()
     if not cleaned_key or cleaned_key.lower().startswith(("your-", "replace-")):
         raise AIAnalysisError(
-            "OpenAI API key is not configured. Add a valid OPENAI_API_KEY to your .env file.",
+            "Groq API key is not configured. Add a valid GROQ_API_KEY to your .env file.",
             status_code=503,
             error_code="MISSING_API_KEY",
         )
 
-    selected_model = (model or "gpt-4o-mini").strip()
+    selected_model = (model or "").strip()
+    if not selected_model or selected_model.lower().startswith(("your-", "replace-")):
+        raise AIAnalysisError(
+            "Groq model is not configured. Add a valid GROQ_MODEL to your .env file.",
+            status_code=503,
+            error_code="MISSING_MODEL",
+        )
+
+    clamped_timeout = max(
+        MIN_REQUEST_TIMEOUT_SECONDS,
+        min(MAX_REQUEST_TIMEOUT_SECONDS, float(timeout)),
+    )
+    clamped_retries = max(0, min(MAX_ALLOWED_RETRIES, int(max_retries)))
+    deadline = time.monotonic() + max(clamped_timeout, float(total_budget))
 
     user_prompt = (
         "Analyze the following resume text carefully and return your response as valid JSON "
@@ -467,73 +629,63 @@ def analyze_resume_with_ai(
         "<<<RESUME_TEXT_END>>>"
     )
 
-    try:
-        client = OpenAI(
-            api_key=cleaned_key,
-            timeout=timeout,
-            max_retries=max_retries,
-        )
-        response = client.responses.create(
-            model=selected_model,
-            instructions=SYSTEM_INSTRUCTIONS,
-            input=user_prompt,
-            text={"format": {"type": "json_object"}},
-        )
-    except AuthenticationError:
-        raise AIAnalysisError(
-            "Invalid or unauthorized OpenAI API key. Please check OPENAI_API_KEY in your .env file.",
-            status_code=401,
-            error_code="INVALID_API_KEY",
-        ) from None
-    except RateLimitError as exc:
-        if _is_insufficient_quota_error(exc):
+    response = None
+    for attempt in range(clamped_retries + 1):
+        remaining = deadline - time.monotonic()
+        attempt_timeout = max(1.0, min(clamped_timeout, remaining))
+
+        try:
+            # Disable hidden SDK retries so our bounded loop is the single source of truth
+            client = Groq(
+                api_key=cleaned_key,
+                timeout=attempt_timeout,
+                max_retries=0,
+            )
+            response = client.chat.completions.create(
+                model=selected_model,
+                messages=[
+                    {"role": "system", "content": SYSTEM_INSTRUCTIONS},
+                    {"role": "user", "content": user_prompt},
+                ],
+                response_format={"type": "json_object"},
+            )
+            break
+        except (
+            AuthenticationError,
+            PermissionDeniedError,
+            NotFoundError,
+            BadRequestError,
+            RateLimitError,
+            APITimeoutError,
+            APIConnectionError,
+            InternalServerError,
+            APIStatusError,
+            TimeoutError,
+            ConnectionError,
+        ) as exc:
+            can_retry = attempt < clamped_retries and _is_retryable_error(exc)
+            delay = _compute_backoff_delay(attempt)
+            if can_retry and (deadline - time.monotonic()) > (delay + 1.0):
+                time.sleep(delay)
+                continue
+            raise _map_groq_error(exc, secret_key=cleaned_key) from None
+        except AIAnalysisError:
+            raise
+        except Exception as exc:
+            exc_name = type(exc).__name__
+            safe_msg = _sanitize_error_text(exc, secret_key=cleaned_key)
+            diag = f"type={exc_name} message={safe_msg}" if safe_msg else f"type={exc_name}"
             raise AIAnalysisError(
-                "OpenAI account has insufficient credits or quota remaining. "
-                "Please check billing and usage limits in your OpenAI dashboard.",
-                status_code=402,
-                error_code="INSUFFICIENT_CREDITS",
+                "An unexpected error occurred while contacting the AI service.",
+                status_code=500,
+                error_code="ANALYSIS_ERROR",
+                diagnostic=diag,
             ) from None
-        raise AIAnalysisError(
-            "OpenAI rate limit reached. Please wait a moment and try again.",
-            status_code=429,
-            error_code="RATE_LIMITED",
-        ) from None
-    except APITimeoutError:
-        raise AIAnalysisError(
-            "The AI analysis request timed out. Please try again in a moment.",
-            status_code=504,
-            error_code="API_TIMEOUT",
-        ) from None
-    except APIConnectionError:
-        raise AIAnalysisError(
-            "Could not connect to the OpenAI API. Check your internet connection and try again.",
-            status_code=502,
-            error_code="API_CONNECTION_ERROR",
-        ) from None
-    except BadRequestError:
-        raise AIAnalysisError(
-            "The OpenAI API rejected the request. Please verify OPENAI_MODEL in your .env file.",
-            status_code=400,
-            error_code="AI_BAD_REQUEST",
-        ) from None
-    except APIStatusError:
-        raise AIAnalysisError(
-            "The OpenAI service returned an error while analyzing the resume. Please try again.",
-            status_code=502,
-            error_code="AI_API_ERROR",
-        ) from None
-    except AIAnalysisError:
-        raise
-    except Exception:
-        raise AIAnalysisError(
-            "An unexpected error occurred while contacting the AI service.",
-            status_code=500,
-            error_code="ANALYSIS_ERROR",
-        ) from None
 
     raw_output = _extract_text_from_response(response)
     validated_analysis = validate_ai_analysis_payload(raw_output)
+    model_used = getattr(response, "model", None) or selected_model
     return {
-        "model": getattr(response, "model", None) or selected_model,
+        "model": model_used,
         "analysis": validated_analysis,
     }

@@ -96,7 +96,7 @@
                     </h1>
 
                     <p class="hero-subtitle">
-                        Prepare your resume for every opportunity. Upload your PDF resume and paste a target job description to organize structured ATS-style checks, keyword alignment, and skill-gap insights in one focused workspace.
+                        Upload your PDF resume to extract text securely in memory, inspect structured skills and sections, get AI-powered review feedback, and match against any target job description—all in one focused workspace.
                     </p>
 
                     <div class="hero-cta">
@@ -120,26 +120,26 @@
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                 <path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
-                            Up to 5 MB file validation
+                            Up to 5 MB upload limit
                         </li>
                         <li>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                 <path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
-                            No data sent yet (Phase 2 preview)
+                            In-memory PDF processing
                         </li>
                     </ul>
                 </div>
 
-                <!-- Structural Dashboard Preview (Built with HTML & CSS, no fake scores) -->
-                <div class="hero-visual" aria-label="Preview of the future resume analysis dashboard layout">
+                <!-- Live Workspace Status Card (Reflects real user actions only, no fake scores) -->
+                <div class="hero-visual" aria-label="ResumeAI live workspace status summary">
                     <div class="dashboard-card">
                         <div class="dash-topbar">
                             <div class="window-dots" aria-hidden="true">
                                 <span></span><span></span><span></span>
                             </div>
-                            <div class="dash-title">ResumeAI Analysis Layout</div>
-                            <span class="dash-badge">Preview UI</span>
+                            <div class="dash-title">ResumeAI Workspace</div>
+                            <span class="dash-badge">Live Status</span>
                         </div>
 
                         <div class="dash-filebar">
@@ -151,68 +151,66 @@
                             </div>
                             <div class="dash-file-info">
                                 <span class="dash-file-name" id="previewFileName">No resume selected yet</span>
-                                <span class="dash-file-sub" id="previewFileMeta">Select a PDF below to stage it</span>
+                                <span class="dash-file-sub" id="previewFileMeta">Select a PDF below to begin</span>
                             </div>
                             <span class="dash-status-pill" id="previewStatusPill">Waiting</span>
                         </div>
 
-                        <!-- Structural overview row (intentionally no fabricated scores) -->
+                        <!-- Live score summary (updates only after user runs real analysis or matching) -->
                         <div class="dash-summary-grid">
                             <div class="dash-metric-box">
-                                <span class="dash-label">ATS Evaluation</span>
-                                <div class="dash-placeholder-value">—</div>
-                                <div class="skeleton-bar"><span class="skeleton-shimmer"></span></div>
-                                <span class="dash-hint">Pending backend analysis</span>
+                                <span class="dash-label">ATS Heuristic</span>
+                                <div class="dash-placeholder-value" id="previewAtsValue">—</div>
+                                <span class="dash-hint" id="previewAtsHint">Run Analyze Resume below</span>
                             </div>
                             <div class="dash-metric-box">
                                 <span class="dash-label">Job Match</span>
-                                <div class="dash-placeholder-value">—</div>
-                                <div class="skeleton-bar"><span class="skeleton-shimmer"></span></div>
-                                <span class="dash-hint">Requires job description</span>
+                                <div class="dash-placeholder-value" id="previewMatchValue">—</div>
+                                <span class="dash-hint" id="previewMatchHint">Paste JD &amp; match below</span>
                             </div>
                         </div>
 
-                        <!-- Analysis modules list -->
+                        <!-- Available working modules -->
                         <div class="dash-panel">
                             <div class="dash-panel-header">
-                                <span>Planned Analysis Modules</span>
-                                <span class="dash-panel-note">Output slots</span>
+                                <span>Available Analysis Modules</span>
+                                <span class="dash-panel-note">4 active</span>
                             </div>
 
                             <div class="dash-row">
                                 <span class="dash-row-dot dot-blue" aria-hidden="true"></span>
                                 <div class="dash-row-text">
-                                    <strong>Structure &amp; Readability</strong>
-                                    <span class="skeleton-line w-70" aria-hidden="true"></span>
+                                    <strong>PDF Text Extraction</strong>
+                                    <span class="dash-row-desc">In-memory PyMuPDF parsing (max 5 MB)</span>
                                 </div>
-                                <span class="dash-chip">Pending</span>
+                                <span class="dash-chip" id="previewModPdf">Ready</span>
                             </div>
 
                             <div class="dash-row">
                                 <span class="dash-row-dot dot-indigo" aria-hidden="true"></span>
                                 <div class="dash-row-text">
-                                    <strong>Keyword Alignment</strong>
-                                    <span class="skeleton-line w-85" aria-hidden="true"></span>
+                                    <strong>Structured Info &amp; Skills</strong>
+                                    <span class="dash-row-desc">Contact, education, roles &amp; categorized skills</span>
                                 </div>
-                                <span class="dash-chip">Pending</span>
+                                <span class="dash-chip" id="previewModStruct">Ready</span>
                             </div>
 
                             <div class="dash-row">
                                 <span class="dash-row-dot dot-violet" aria-hidden="true"></span>
                                 <div class="dash-row-text">
-                                    <strong>Skill Gap Detection</strong>
-                                    <span class="skeleton-line w-60" aria-hidden="true"></span>
+                                    <strong>AI Resume Review</strong>
+                                    <span class="dash-row-desc">Groq AI feedback &amp; heuristic ATS score</span>
                                 </div>
-                                <span class="dash-chip">Pending</span>
+                                <span class="dash-chip" id="previewModAi">Ready</span>
                             </div>
 
                             <div class="dash-row">
                                 <span class="dash-row-dot dot-navy" aria-hidden="true"></span>
                                 <div class="dash-row-text">
-                                    <strong>Improvement Suggestions</strong>
-                                    <span class="skeleton-line w-75" aria-hidden="true"></span>
+                                    <strong>Job Description Match</strong>
+                                    <span class="dash-row-desc">Skill gaps, keywords &amp; weighted score</span>
                                 </div>
-                                <span class="dash-chip">Pending</span>
+                                <span class="dash-chip" id="previewModMatch">Ready</span>
                             </div>
                         </div>
 
@@ -221,7 +219,7 @@
                                 <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
                                 <path d="M12 8v4m0 4h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
                             </svg>
-                            Dashboard preview shows layout structure only. Real scores will appear once AI analysis is connected.
+                            Scores appear only after you run analysis or job matching on your uploaded PDF. Files are processed in memory and never saved to disk.
                         </div>
                     </div>
                 </div>
@@ -251,7 +249,7 @@
                         <div class="feature-body">
                             <span class="feature-tag">Core Module</span>
                             <h3>AI Resume Analysis</h3>
-                            <p>Review resume structure, clarity, section completeness, and formatting consistency in one organized breakdown built for rapid iteration.</p>
+                            <p>Powered by Groq to generate structured feedback covering your summary, strengths, weaknesses, missing sections, and concrete edits.</p>
                         </div>
                     </article>
 
@@ -265,7 +263,7 @@
                         </div>
                         <div class="feature-body">
                             <h3>ATS-Style Evaluation</h3>
-                            <p>Inspect how applicant tracking systems read headings, bullet points, contact info, and key terminology before you hit submit.</p>
+                            <p>Get a transparent 100-point heuristic breakdown across contact details, section headings, skills coverage, experience/projects evidence, and readability signals.</p>
                         </div>
                     </article>
 
@@ -280,7 +278,7 @@
                         </div>
                         <div class="feature-body">
                             <h3>Job Description Matching</h3>
-                            <p>Compare your resume directly against the target role’s responsibilities, preferred tools, and qualification requirements.</p>
+                            <p>Compare your extracted resume directly against any pasted job description using deterministic Python scoring—no AI credits required for matching.</p>
                         </div>
                     </article>
 
@@ -293,7 +291,7 @@
                         </div>
                         <div class="feature-body">
                             <h3>Skill Gap Detection</h3>
-                            <p>Surface technical skills, frameworks, and domain keywords requested in the job posting that are missing or underrepresented on your resume.</p>
+                            <p>Clearly separate matching and missing technical skills, soft skills, and domain keywords without inventing qualifications not present on your resume.</p>
                         </div>
                     </article>
 
@@ -307,7 +305,7 @@
                         </div>
                         <div class="feature-body">
                             <h3>Resume Improvement Suggestions</h3>
-                            <p>Receive practical, section-by-section recommendations to sharpen action verbs, quantify impact, and tailor your summary for each role.</p>
+                            <p>Receive practical recommendations from both AI review and job-match gap checks to strengthen bullets, add missing context, and tailor each application.</p>
                         </div>
                     </article>
                 </div>
@@ -349,8 +347,8 @@
                                 </svg>
                             </div>
                         </div>
-                        <h3>AI Analysis</h3>
-                        <p>In upcoming phases, the backend will extract text from your PDF and evaluate alignment against the role requirements.</p>
+                        <h3>Extract &amp; Analyze</h3>
+                        <p>PyMuPDF extracts text strictly in memory while rule-based parsing, heuristic scoring, and Groq AI review evaluate your resume.</p>
                     </article>
 
                     <article class="step-card">
@@ -375,9 +373,9 @@
             <div class="container">
                 <div class="section-header">
                     <span class="section-kicker">Workspace</span>
-                    <h2 class="section-title">Prepare your resume &amp; job description</h2>
+                    <h2 class="section-title">Analyze your resume &amp; match any job</h2>
                     <p class="section-subtitle">
-                        Stage your PDF resume below to upload it in memory and extract its text with PyMuPDF. AI analysis and job matching will follow in upcoming phases.
+                        Upload your PDF resume (max 5 MB) to extract text in memory, parse structured details, run AI-powered feedback, and compare against a target job description.
                     </p>
                 </div>
 
@@ -560,7 +558,7 @@
                             <pre class="extraction-text" id="extractedTextPreview" tabindex="0" aria-label="Extracted resume text preview"></pre>
 
                             <p class="extraction-note">
-                                Extracted directly from your uploaded PDF in memory. Click <strong>Extract Structured Info</strong> to run rule-based Python extraction on this text.
+                                Extracted directly from your uploaded PDF in memory (never saved to disk). Next, click <strong>Extract Structured Info</strong> for rule-based parsing, <strong>Analyze Resume</strong> for AI feedback, or <strong>Match My Resume</strong> above.
                             </p>
                         </div>
 
@@ -623,7 +621,7 @@
                             <div class="extraction-header">
                                 <div class="extraction-heading">
                                     <h4>AI-Powered Resume Analysis</h4>
-                                    <p id="aiModelMeta">OpenAI Responses API &middot; Evidence-based feedback</p>
+                                    <p id="aiModelMeta">Groq API &middot; Evidence-based feedback</p>
                                 </div>
                                 <span class="dash-badge ai-badge" id="aiStatusBadge">AI Review</span>
                             </div>
@@ -799,15 +797,15 @@
             </nav>
 
             <div class="footer-meta">
-                <span class="footer-nav-title">Project Status</span>
-                <p class="footer-status-text">Phase 2 &middot; Frontend Interface</p>
-                <p class="footer-status-sub">Backend analysis, PDF parsing, and database integration are planned for upcoming phases.</p>
+                <span class="footer-nav-title">Capabilities</span>
+                <p class="footer-status-text">Privacy-First &middot; In-Memory Processing</p>
+                <p class="footer-status-sub">Includes PyMuPDF text extraction, rule-based parsing, and deterministic job matching. Powered by Groq.</p>
             </div>
         </div>
 
         <div class="container footer-bottom">
             <p>&copy; 2026 ResumeAI. All rights reserved.</p>
-            <p>AI Resume Analyzer &middot; Student SaaS Project</p>
+            <p>AI Resume Analyzer &middot; Python &amp; Flask</p>
         </div>
     </footer>
 

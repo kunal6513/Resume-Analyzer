@@ -252,7 +252,7 @@ def extract_resume_info():
 @resume_bp.route("/analyze", methods=["POST"])
 def analyze_resume():
     """
-    Analyze extracted resume text using the OpenAI Responses API combined with
+    Analyze extracted resume text using the Groq API combined with
     a transparent, deterministic ATS-style heuristic score.
 
     Expects JSON body: `{"text": "<extracted resume text>"}`.
@@ -304,13 +304,13 @@ def analyze_resume():
         parsed_resume = parse_resume_text(raw_text)
         ats_heuristic = compute_ats_heuristic_score(raw_text, parsed_resume)
 
-        # Step 2: Real OpenAI Responses API analysis (key read strictly server-side)
+        # Step 2: Real Groq API analysis (key read strictly server-side)
         ai_result = analyze_resume_with_ai(
             resume_text=raw_text,
-            api_key=current_app.config.get("OPENAI_API_KEY"),
-            model=current_app.config.get("OPENAI_MODEL", "gpt-4o-mini"),
-            timeout=current_app.config.get("OPENAI_TIMEOUT_SECONDS", 45.0),
-            max_retries=current_app.config.get("OPENAI_MAX_RETRIES", 1),
+            api_key=current_app.config.get("GROQ_API_KEY"),
+            model=current_app.config.get("GROQ_MODEL"),
+            timeout=current_app.config.get("GROQ_TIMEOUT_SECONDS", 60.0),
+            max_retries=current_app.config.get("GROQ_MAX_RETRIES", 2),
         )
 
         return (
@@ -326,12 +326,20 @@ def analyze_resume():
             200,
         )
     except AIAnalysisError as exc:
-        # Log only safe error code (never resume text, personal info, or API secrets)
-        current_app.logger.warning(
-            "AI resume analysis failed with code=%s status=%s",
-            exc.error_code,
-            exc.status_code,
-        )
+        # Log only safe error metadata (never resume text, personal info, or API secrets)
+        if exc.diagnostic:
+            current_app.logger.warning(
+                "AI resume analysis failed with code=%s status=%s (%s)",
+                exc.error_code,
+                exc.status_code,
+                exc.diagnostic,
+            )
+        else:
+            current_app.logger.warning(
+                "AI resume analysis failed with code=%s status=%s",
+                exc.error_code,
+                exc.status_code,
+            )
         return (
             jsonify(
                 {
