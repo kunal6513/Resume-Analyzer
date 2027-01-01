@@ -1,0 +1,51 @@
+# Git history and metadata
+.git
+.gitignore
+.gitattributes
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Local virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Python cache and compiled artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local uploaded files (image creates an empty /app/uploads directory)
+uploads/
+
+# Tests, docs, and files not needed at runtime
+tests/
+README.md
+Procfile
+render.yaml
+Dockerfile
+.dockerignore
+
+# IDE and editor files
+.vscode/
+.idea/
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Keys and certificates
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
